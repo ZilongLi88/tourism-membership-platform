@@ -1,0 +1,7 @@
+docs/
+resources/views/
+resources/js/components/ui/
+
+# Private preparation material: never publish or package.
+/.foundation/
+/.local/

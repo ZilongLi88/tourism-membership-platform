@@ -1,0 +1,10 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+parameters:
+    level: 6
+    paths:
+        - app
+        - database/migrations
+        - scripts/provision-local-database-roles.php
+        - scripts/with-schema-owner.php
+    tmpDir: .phpstan-cache

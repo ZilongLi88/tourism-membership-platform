@@ -1,0 +1,24 @@
+/* Scoped Admin presentation: do not change public/member appearance preferences. */
+:root:has(.admin-shell),
+.admin-shell {
+    color-scheme: light;
+    --background: #ffffff;
+    --foreground: #172b2a;
+    --card: #ffffff;
+    --card-foreground: #172b2a;
+    --popover: #ffffff;
+    --popover-foreground: #172b2a;
+    --primary: #134e4a;
+    --primary-foreground: #ffffff;
+    --secondary: #f5f5f4;
+    --secondary-foreground: #334155;
+    --muted: #f5f5f4;
+    --muted-foreground: #57534e;
+    --accent: #f0fdfa;
+    --accent-foreground: #134e4a;
+    --border: #e7e5e4;
+    --input: #d6d3d1;
+    --ring: #0f766e;
+    --destructive: #b91c1c;
+    --destructive-foreground: #ffffff;
+}

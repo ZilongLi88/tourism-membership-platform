@@ -1,0 +1,17 @@
+# S4 referral integration
+
+ReferralService exposes exactly establishment, append-only correction, continuity validation, settlement and first-evidence recording. It does not create Bookings, register Customers, confirm travel or deliver notifications.
+
+`establish` and `appendCorrection` own an S0 outer transaction. The three `InTransaction` methods require the owner's live scope. The caller locks B before continuity/first-evidence work; linked travel evidence and settlement use the complete `FinancialLockSet` acquired before writes. Discover all Bookings, A/B and other affected Customers and roots up front. Reuse the same lock set and OperationIds throughout the transaction. No second outer transaction or late Customer acquisition is permitted.
+
+RelationshipEvidence and FirstEvidence are server-verified evidence commands, not public request authorization. Guest adapters must establish the source/session and referred identity independently before using a trusted System operation; possession of a Customer UUID is not authority. Member entry is scoped to their verified account. Admin corrections retain existing root/history and audit impacts. Ambiguous roots, late attribution and insufficient chronology are review outcomes, not automatic repairs.
+
+Referral activation is deployment configuration, never a client flag or a new editable SystemSetting. `REFERRAL_REWARDS_ENABLED` must be explicitly boolean, `REFERRAL_REWARDS_APPROVAL_REFERENCE` must identify independently obtained approval, and enabled rewards require `REFERRAL_REWARDS_ACTIVATION_DATE` as an ISO Auckland business date. Nothing here supplies production/legal approval. Missing evidence refuses settlement. Verified disabled configuration records a final no-award result; it does not delete first facts or create a catch-up queue.
+
+The approved cutoff is **factual_bonus_date >= activation_date**, inclusive, using the final valid qualifying travel day. Trip start, confirmation and processing timestamps do not substitute for that date. ReferralSunAuthority verifies the exact event/source and configured approval before S3 posting; all redemption capabilities still refuse with policy_pending. It does not grant general financial authority.
+
+Settlement samples and saves A's pre-event qualification, delegates the ledger write to LittleSunService, records an eligible first bonus, then records current membership changes. An optional occurrence identifier on MembershipService's existing transaction participant keeps evaluation receipts distinct when several referral events share one outer operation. Existing S1 callers retain their original receipt semantics.
+
+Unknown first evidence produces NeedsReview without outputs. After independently verified first evidence is recorded, a new settlement operation may resolve that specific undecided event using its original eligibility snapshot and original activation evidence. Replaying the original operation returns its existing event; it does not resample policy. Resolved disabled/ineligible results remain final. Other ambiguous historical decisions remain review, not an authorization for retrospective reconstruction. Later factual corrections retain original outputs and append impact evidence.
+
+Domain effects, audits and required in-app outbox records commit together. The returned event is provisional until the owner commits deferred constraints. Notification transport, financial adjustment, automatic redemption, production activation and later workflow orchestration remain outside S4.

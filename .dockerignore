@@ -1,0 +1,30 @@
+.git
+.env
+.env.*
+node_modules
+vendor
+public/build
+public/hot
+storage/logs/*
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+.phpstan-cache
+.phpunit.cache
+playwright-report
+test-results
+docs
+.DS_Store
+bootstrap/cache/*.php
+.phpunit.result.cache
+# Release artifacts contain application code, not host-only acceptance tools/data.
+tests
+playwright*.ts
+phpunit.xml
+.github
+storage/app/*
+public/storage
+
+# Private preparation material: never publish or package.
+/.foundation/
+/.local/

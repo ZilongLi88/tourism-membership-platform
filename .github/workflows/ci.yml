@@ -1,0 +1,85 @@
+name: Application CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18.6-bookworm
+        env:
+          POSTGRES_DB: tourism_platform_test
+          POSTGRES_USER: tourism
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tourism -d tourism_platform_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      APP_ENV: testing
+      APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: tourism_platform_test
+      DB_USERNAME: tourism_schema_owner
+      DB_PASSWORD: ci-owner-only-password
+      SCHEMA_OWNER_ROLE: tourism_schema_owner
+      SCHEMA_RUNTIME_ROLE: tourism_runtime
+      DB_RUNTIME_USERNAME: tourism_runtime
+      DB_RUNTIME_PASSWORD: ci-runtime-only-password
+      SESSION_DRIVER: array
+      CACHE_STORE: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_pgsql, mbstring, intl, bcmath, zip
+          coverage: none
+          tools: composer:v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: composer validate --strict
+      - run: composer install --no-interaction --prefer-dist
+      - run: npm ci
+      - name: Provision isolated owner and runtime roles
+        run: php scripts/provision-local-database-roles.php
+        env:
+          DB_USERNAME: tourism
+          DB_PASSWORD: ci-only-password
+          LOCAL_SCHEMA_OWNER_PASSWORD: ci-owner-only-password
+          LOCAL_SCHEMA_RUNTIME_PASSWORD: ci-runtime-only-password
+      - run: php scripts/check-postgres.php
+      - run: php artisan migrate --force
+      - run: php artisan migrate:fresh --force
+      - run: composer lint:check
+      - run: composer analyse
+      - run: composer test
+        env:
+          SCHEMA_TEST_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run types:check
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+        env:
+          DB_USERNAME: tourism_runtime
+          DB_PASSWORD: ci-runtime-only-password
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-diagnostics
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

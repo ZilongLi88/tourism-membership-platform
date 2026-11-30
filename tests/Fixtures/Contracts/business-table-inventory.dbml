@@ -1,0 +1,69 @@
+// Static business-table inventory for schema tests; not a full ERD.
+Table customers {
+}
+
+Table operators {
+}
+
+Table membership_history {
+}
+
+Table manual_vip_grants {
+}
+
+Table audit_logs {
+}
+
+Table tours {
+}
+
+Table departures {
+}
+
+Table bookings {
+}
+
+Table booking_participants {
+}
+
+Table travel_day_facts {
+}
+
+Table referral_relationships {
+}
+
+Table referral_relationship_history {
+}
+
+Table referral_reward_events {
+}
+
+Table referral_bonus_days {
+}
+
+Table payments {
+}
+
+Table refunds {
+}
+
+Table sun_transactions {
+}
+
+Table sun_redemption_allocations {
+}
+
+Table sun_returns {
+}
+
+Table vip_activities {
+}
+
+Table vip_activity_registrations {
+}
+
+Table system_settings {
+}
+
+Table notifications {
+}

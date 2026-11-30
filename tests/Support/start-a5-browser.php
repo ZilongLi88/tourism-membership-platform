@@ -1,0 +1,42 @@
+<?php
+
+// Host-only Playwright launcher. Owner credentials seed the isolated fixture;
+// the HTTP process receives only restricted runtime credentials.
+use Dotenv\Dotenv;
+use Symfony\Component\Process\Process;
+
+require __DIR__.'/../../vendor/autoload.php';
+require __DIR__.'/browser-suite-lock.php';
+$path = getenv('SCHEMA_OWNER_ENV_FILE');
+if (! $path || ! is_file($path)) {
+    throw new RuntimeException('Set SCHEMA_OWNER_ENV_FILE for the isolated browser fixture.');
+}
+$values = Dotenv::parse(file_get_contents($path));
+foreach (['DB_USERNAME', 'DB_PASSWORD', 'DB_RUNTIME_USERNAME', 'DB_RUNTIME_PASSWORD'] as $required) {
+    if (empty($values[$required])) {
+        throw new RuntimeException('Browser test database credentials are incomplete.');
+    }
+}
+$root = dirname(__DIR__, 2);
+$environment = array_replace(array_intersect_key($values, array_flip([
+    'DB_HOST', 'DB_PORT', 'DB_USERNAME', 'DB_PASSWORD', 'SCHEMA_OWNER_ROLE', 'SCHEMA_RUNTIME_ROLE', 'DB_RUNTIME_USERNAME', 'DB_RUNTIME_PASSWORD',
+])), [
+    'APP_ENV' => 'testing', 'APP_DEBUG' => 'false', 'APP_KEY' => 'base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
+    'APP_URL' => 'http://127.0.0.1:8015', 'DB_CONNECTION' => 'pgsql', 'DB_DATABASE' => 'tourism_platform_test', 'DB_URL' => '',
+    'SESSION_DRIVER' => 'database', 'SESSION_SECURE_COOKIE' => 'false', 'CACHE_STORE' => 'database',
+    'QUEUE_CONNECTION' => 'sync', 'MAIL_MAILER' => 'array', 'BCRYPT_ROUNDS' => '4', 'A5_BROWSER_FIXTURE' => '1',
+]);
+$seed = new Process([PHP_BINARY, 'tests/Support/seed-a5-browser.php'], $root, $environment);
+$seed->setTimeout(60);
+$seed->mustRun();
+echo $seed->getOutput();
+$environment['DB_USERNAME'] = $values['DB_RUNTIME_USERNAME'];
+$environment['DB_PASSWORD'] = $values['DB_RUNTIME_PASSWORD'];
+foreach (['SCHEMA_OWNER_ENV_FILE', 'SCHEMA_OWNER_ROLE', 'DB_RUNTIME_USERNAME', 'DB_RUNTIME_PASSWORD', 'A5_BROWSER_FIXTURE'] as $name) {
+    $environment[$name] = false;
+}
+$server = new Process([PHP_BINARY, 'artisan', 'serve', '--host=127.0.0.1', '--port=8015'], $root, $environment);
+$server->setTimeout(null);
+exit($server->run(function ($type, $buffer): void {
+    echo $buffer;
+}));

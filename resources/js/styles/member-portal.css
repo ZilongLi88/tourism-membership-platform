@@ -1,0 +1,53 @@
+/* Bind Tailwind colour tokens here: inherited root aliases otherwise retain the global dark values. */
+.member-portal {
+    color-scheme: light;
+    --color-background: #f7f8f6;
+    --background: var(--color-background);
+    --color-foreground: #24312f;
+    --foreground: var(--color-foreground);
+    --color-card: #ffffff;
+    --card: var(--color-card);
+    --color-card-foreground: #24312f;
+    --card-foreground: var(--color-card-foreground);
+    --color-primary: #11766d;
+    --primary: var(--color-primary);
+    --color-primary-foreground: #ffffff;
+    --primary-foreground: var(--color-primary-foreground);
+    --color-muted: #edf3f0;
+    --muted: var(--color-muted);
+    --color-muted-foreground: #667572;
+    --muted-foreground: var(--color-muted-foreground);
+    --color-accent: #edf3f0;
+    --accent: var(--color-accent);
+    --color-accent-foreground: #24312f;
+    --accent-foreground: var(--color-accent-foreground);
+    --color-border: #e5ebe8;
+    --border: var(--color-border);
+    --color-input: #a8b8b2;
+    --input: var(--color-input);
+    --color-ring: #168c80;
+    --ring: var(--color-ring);
+    --color-destructive: #b42332;
+    --destructive: var(--color-destructive);
+}
+.member-portal input:not([type='checkbox']):not([type='radio']),
+.member-portal select,
+.member-portal textarea {
+    min-height: 3rem;
+    background-color: #ffffff;
+    color: #24312f;
+}
+.member-portal :focus-visible {
+    outline: 2px solid #168c80;
+    outline-offset: 3px;
+}
+
+.member-portal {
+    font-size: 16px;
+    line-height: 1.6;
+}
+.member-portal input::placeholder,
+.member-portal textarea::placeholder {
+    color: #667572;
+    opacity: 1;
+}

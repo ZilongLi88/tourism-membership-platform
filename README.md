@@ -1,148 +1,166 @@
-# Tourism Membership Platform
+# Tourism Membership & Booking Platform
 
-A source-code portfolio of a tourism membership CRM, developed from a commercial application and adapted with neutral branding. It preserves the implemented Laravel/React architecture, PostgreSQL schema and business workflows.
+**Full-stack portfolio source snapshot · PHP 8.4 · Laravel 13 · React 19 · TypeScript · Inertia · PostgreSQL 18**
 
-**Status: source snapshot prepared for review.** This is not a verified runnable demo or production release. Dependencies have not been installed in this snapshot, and its tests, Docker startup and GitHub Actions have not been executed. No live customer dataset is included.
+A tourism booking and membership application that demonstrates how to model real operational workflows: capacity-controlled bookings, travel completion, membership qualification, referral rewards, and an auditable loyalty-credit ledger.
+
+> **Review status:** This is a sanitized source-code portfolio adapted from rights-cleared commercial work. The repository is currently private. The source has not been validated as a clean-machine demo: dependency installation, application runtime, database setup, automated tests, Docker startup, and CI are unverified for this snapshot. No live customer dataset or client identity is included.
+
+**Portfolio focus:** backend and frontend integration, transactional domain services, PostgreSQL concurrency control, idempotent operations, relational integrity, and clear separation of business evidence from resulting financial and membership records.
 
 ## Project overview
 
-The system separates booking intent, actual travel, financial records, membership qualification and loyalty rewards. Those distinctions allow multi-person bookings, cancellations, delayed evidence and corrections to retain an auditable history.
+The application supports customer and operator workflows for tours, departures, bookings, travel records, membership, referrals, loyalty credits, and operational notifications. It distinguishes a booking from completed travel, and a reward decision from the ledger entry that records it. Those boundaries preserve the source evidence used when work is corrected, reviewed, or retried.
 
-The public-facing project identity is **Tourism Membership Platform**. Illustrations are newly authored neutral SVGs. The UI retains its existing Chinese copy and partial English member translations; a complete English UI is future work. The domain term **Suns** remains in code and some screens to preserve existing contracts; it describes loyalty credits, not cryptocurrency or money.
+This repository is presented as engineering evidence, not as a hosted product or a claim of production readiness. Feature descriptions below reflect the checked-in source. Runtime behavior has not been re-verified after sanitization.
+
+## Core business features
+
+The following workflows are **implemented in source**. External integrations and runtime acceptance have the limits shown here.
+
+| Area | Implemented in source | Boundary or limitation |
+|---|---|---|
+| Accounts and authorization | Separate customer and operator sign-in flows, session handling, request policies, portal middleware, and service-level access checks | Registration and recovery OTP flows are for controlled local/test use; no live SMS adapter is configured |
+| Tours and departures | Public catalog, operator catalog management, publication state, departure capacity, and lifecycle controls | No public deployment is provided |
+| Booking | Guest, member, and operator booking paths; server-side price review; confirmation and cancellation; participant-level travel and booking records | Payment records are operational evidence; there is no payment gateway or money-transfer execution |
+| Membership | Rolling twelve-month evaluation using qualifying travel and bonus days, dated history, and reviewed manual VIP grants | Membership changes depend on trusted business evidence and configuration |
+| Travel and rewards | Travel completion and correction workflows; source-linked own-travel and referral reward decisions | Referral activation requires trusted configuration |
+| Suns ledger | Append-oriented credit transactions, exact balance calculation, source references, and database guards | Suns are loyalty credits, not cash or cryptocurrency. Current authority disables redemption/spending |
+| Financial operations | Payment receipt, refund authorization, execution evidence, and reconciliation records | No payment processor or bank transfer integration |
+| Audit and replay | Actor, reason, operation identity, input/result evidence, and before/after values recorded with business changes | Audit correctness still requires database setup and runtime verification |
+| Notifications | In-app inbox and database-backed notification outbox with claims, leases, retry/failure handling, and scheduled dispatch | External customer email is disabled; the outbox is implemented, but delivery setup is unverified |
+| Member activities | Activity publication, eligibility, capacity, and participant registration workflows | No real customer dataset is included |
+
+## Engineering highlights
+
+These are specific implementation choices visible in the codebase:
+
+- **Transaction boundaries:** `Transactions` requires an outer PostgreSQL transaction with a single owner. Domain services keep related booking, membership, reward, audit, and notification writes inside that boundary.
+- **Concurrency control:** `PostgresLocks` takes transaction-scoped advisory locks for operation/source identities and acquires customer row locks in a stable order. Booking creation checks departure capacity after the locks are held.
+- **Idempotency:** `ServiceEvidence` compares the operation identity and canonical input with saved evidence. A matching retry can replay the prior result; conflicting reuse is rejected.
+- **Database-enforced integrity:** migrations add unique constraints, foreign keys, check constraints, and PostgreSQL triggers to protect reward sources, financial allocations, and lifecycle evidence.
+- **Auditable decisions:** operation records include actor and reason information, rule version, effective/performed timestamps, and before/after evidence. Corrective workflows retain history instead of silently overwriting business facts.
+- **Historical rules:** business dates are handled separately from UTC instants. Membership evaluation uses Auckland business dates, while snapshots retain the prices and reward rules used at the time.
+- **Layered authorization:** controllers apply request validation and policies; domain services re-check access and ownership before writes.
+
+### Useful source entry points
+
+- [BookingService](app/Services/BookingService.php) and [BookingCreateController](app/Http/Controllers/Admin/BookingCreateController.php) — booking creation, price review, capacity checks, and lifecycle operations.
+- [Transactions](app/Support/Services/Transactions.php), [PostgresLocks](app/Support/Services/PostgresLocks.php), and [ServiceEvidence](app/Support/Services/ServiceEvidence.php) — transaction ownership, lock ordering, and replay evidence.
+- [MembershipService](app/Services/MembershipService.php) and [TravelCompletionService](app/Services/TravelCompletionService.php) — qualification and travel evidence.
+- [LittleSunService](app/Services/LittleSunService.php) and [ReferralService](app/Services/ReferralService.php) — loyalty postings and referral settlement.
+- [AuditWriter](app/Support/Services/AuditWriter.php) — operation audit records.
+- [Migrations](database/migrations) — schema, constraints, triggers, and database-role boundaries.
+- [Notification job](app/Jobs/DeliverNotificationJob.php) — notification claim and delivery lifecycle.
 
 ## Technology stack
 
-Versions are read from the included lockfiles, not newly installed or verified:
+Versions below are taken from the checked-in lockfiles and project configuration. They have not been installed or runtime-verified in this snapshot.
 
-| Layer | Stack |
+| Layer | Technology |
 |---|---|
-| Backend | PHP 8.4 target; Laravel 13.31.0 |
-| Frontend | React 19.3.0, TypeScript 5.9.3 |
-| Server-driven UI | Inertia Laravel 3.3.4 / Inertia React 3.7.1 |
-| Styling/build | Tailwind CSS 4.3.3, Vite 8.3.0, Radix-based components |
-| Database | PostgreSQL 18; Compose and CI target 18.6 |
-| Background processing | Laravel database queue, shared database cache/locks, scheduler and notification outbox |
-| Test tooling | Pest 4.7.0 / PHPUnit 12.5.24, Playwright 1.63.0, Node test runner |
-| Quality tooling | Larastan/PHPStan level 6, Pint, ESLint, Prettier |
-| Local packaging | Docker development services and separate PHP-FPM/Nginx production image definitions |
-
-## Implemented functionality
-
-| Area | Implementation and boundary |
-|---|---|
-| Authentication/authorization | Operator login, customer identity-based login, session handling, throttling, portal separation, Admin policies and service-level ownership checks |
-| Registration/recovery | OTP proof and assisted workflows are implemented for controlled local/testing use; no live SMS adapter |
-| Customer administration | Customer lookup, profiles, operational history and reviewed historical evidence |
-| Tours/departures | Catalog, publication, capacity and lifecycle administration |
-| Booking | Guest/member/admin entry, server-authoritative pricing review, confirmation/cancellation and participant-level operations |
-| Membership | Rolling twelve-month qualification with twelve qualifying days, manual VIP grants and dated evaluation history |
-| Loyalty ledger | Own-travel/referral reward mechanisms, source-linked transactions, exact balances and audit evidence; spending remains policy-gated |
-| Financial administration | Receipt recording, refund authorization, execution evidence and reconciliation; no payment gateway or bank transfer execution |
-| Referrals | Relationship history, eligibility and settlement mechanisms; activation requires explicit trusted configuration |
-| Activities | Publication, eligibility, capacity and participant registration |
-| Notifications | In-app inbox plus transactional outbox, claims, leases, retries and scheduled dispatch; external customer email disabled |
-
-Implementation is evidenced by source. This table does not claim current runtime acceptance of the sanitized snapshot.
+| Backend | PHP 8.4; Laravel 13.31 |
+| Frontend | React 19.3; TypeScript 5.9 |
+| Server-driven pages | Inertia Laravel 3.3; Inertia React 3.7 |
+| Styling and assets | Tailwind CSS 4.3; Radix-based UI components; Lucide icons |
+| Build tooling | Vite 8.3; Node.js 22.12+ (CI targets Node 24) |
+| Database | PostgreSQL 18 (Compose/CI target PostgreSQL 18.6) |
+| Background work | Laravel database queue, scheduler, shared database cache/locks, notification outbox |
+| PHP quality and tests | Pest 4.7, PHPUnit 12.5, Pint, Larastan/PHPStan |
+| Frontend quality and tests | ESLint, Prettier, TypeScript checks, Node test runner, Playwright |
+| Local packaging | Docker Compose development services and PHP-FPM/Nginx image definitions |
 
 ## System architecture
 
-React/Inertia pages call Laravel routes, controllers and validated requests. Policies establish action permissions; services recheck persisted authority and own business transactions. Read queries shape bounded DTOs for the UI.
+React pages use Inertia for server-driven navigation and form submissions. Laravel routes, middleware, request validation, and policies hand work to read/query classes or domain services. Services coordinate transactional changes in PostgreSQL; database constraints provide a second layer of integrity. Queue workers and scheduled commands process notification records after they are committed.
 
-The schema includes **52 migrations, 23 business tables and nine technical tables**, plus Laravel's migration registry. Models preserve relationships, exact decimal representations, immutable dates and guarded ownership.
+```mermaid
+flowchart LR
+    Person[Customer or operator] --> Browser[Web browser]
+    Browser <-->|Render and interaction| React[React 19 and TypeScript pages]
+    React --> InertiaClient[Inertia React adapter]
+    InertiaClient -->|Visits and form requests| Routes[Laravel routes and middleware]
+    Routes --> Validation[Form requests and policies]
+    Validation --> Controllers[Laravel controllers]
+    Controllers --> ReadModels[Queries and DTOs]
+    Controllers --> Services[Domain services]
+    Controllers -->|Inertia responses and page props| InertiaClient
 
-Key code entry points:
+    Services --> Booking[Bookings and departure capacity]
+    Services --> Travel[Travel and membership qualification]
+    Services --> Rewards[Referrals and Suns ledger]
+    Services --> Audit[Audit and idempotency evidence]
+    Services --> Notices[Notification outbox]
 
-- [BookingService](app/Services/BookingService.php) — booking creation, capacity and lifecycle.
-- [MembershipService](app/Services/MembershipService.php) — qualification and evidence.
-- [TravelCompletionService](app/Services/TravelCompletionService.php) — actual travel and downstream settlement.
-- [LittleSunService](app/Services/LittleSunService.php) — source-linked loyalty ledger.
-- [Transactions](app/Support/Services/Transactions.php), [PostgresLocks](app/Support/Services/PostgresLocks.php) — transaction ownership and concurrency.
-- [AuditWriter](app/Support/Services/AuditWriter.php), [ServiceEvidence](app/Support/Services/ServiceEvidence.php) — provenance and durable operation replay.
-- [ServiceAccess](app/Support/Services/ServiceAccess.php) — service authorization.
-- [DeliverNotificationJob](app/Jobs/DeliverNotificationJob.php) — outbox processing.
-- [Migrations](database/migrations) — database constraints, triggers and runtime privilege separation.
+    ReadModels <--> PostgreSQL[(PostgreSQL 18)]
+    Booking <--> PostgreSQL
+    Travel <--> PostgreSQL
+    Rewards <--> PostgreSQL
+    Audit <--> PostgreSQL
+    Notices <--> PostgreSQL
 
-### Suggested source-review path
+    Scheduler[Laravel scheduler and queue worker] --> Jobs[Notification jobs]
+    Jobs --> PostgreSQL
+    Jobs -. external email is disabled .-> External[External delivery]
+    Vite[Vite build tooling] -. compiles .-> React
+```
 
-1. Follow booking creation from [BookingCreateController](app/Http/Controllers/Admin/BookingCreateController.php) into BookingService.
-2. Inspect ordered locks, the post-lock capacity check and operation replay.
-3. Follow confirmed travel into membership evidence and ledger postings.
-4. Read the corresponding [service tests](tests/Feature/Services) and [schema tests](tests/Feature/Schema).
-5. Inspect the [workflow definition](.github/workflows/ci.yml) and its documented coverage limits below.
+## Project structure
 
-## Key engineering challenges
+| Path | Purpose |
+|---|---|
+| `app/Http/` | Controllers, middleware, form requests, and request-facing authorization |
+| `app/Services/` | Booking, membership, travel, referral, loyalty, payment, and activity workflows |
+| `app/Support/` | Transaction scopes, PostgreSQL locks, operation evidence, audit, dates, and domain value objects |
+| `app/Models/` | Eloquent models and persistence relationships |
+| `database/migrations/` | Business and technical schema, constraints, triggers, and role setup |
+| `resources/js/` | Inertia React pages, layouts, reusable components, and frontend utilities |
+| `routes/` | Public catalog, authentication, booking entry, member, and operator routes |
+| `tests/Unit/` | Focused value-object and domain tests |
+| `tests/Feature/` | Application, service, authorization, and schema tests |
+| `tests/e2e/` | Playwright browser scenarios; dedicated stateful specs use separate setup |
+| `tests/frontend/` | Node-based frontend rendering and navigation tests |
+| `scripts/` | Local database and test-support utilities |
+| `docs/` | Configuration and setup limitations |
 
-**Concurrent capacity allocation.** Transaction-scoped advisory locks and ordered row locks protect the capacity decision. Existing independent-process tests target competing requests for the last seat.
+## Development and testing
 
-**Idempotency beyond an HTTP retry.** Operation identities, canonical request evidence and source uniqueness prevent duplicate writes and reject conflicting reuse. Original receipts preserve the result of a completed operation.
+A local setup requires PHP 8.4 with PostgreSQL support, Composer, Node.js 22.12 or later, npm, and an isolated PostgreSQL 18 database. See [configuration notes](docs/CONFIGURATION.md) before setup. The project does not currently provide a verified one-command installer or a ready-to-use fictional demonstration dataset.
 
-**Historical correctness.** Calendar dates and UTC instants are distinct. Qualification uses Auckland business dates; price, setting and reward snapshots preserve the evidence used at the time.
+The repository declares these checks:
 
-**Financial precision and provenance.** Exact numeric representations avoid floating-point financial calculations. Receipts, refund decisions, execution records, allocations and loyalty transactions remain separate concepts.
+```sh
+composer check
+npm run lint
+npm run format:check
+npm run types:check
+npm run build
+npm run test:e2e
+```
 
-**Database-backed integrity.** Restrictive foreign keys, check constraints, deferred guards, append-only histories and restricted runtime privileges complement service validation.
+`composer check` includes Pint, PHPStan, and Pest. PHP feature/schema tests use PostgreSQL and some reset their configured test database. The default Playwright configuration excludes 23 dedicated stateful specs; those have separate fixture/server setup. Any database-backed tests may reset their configured test database. Use a disposable, separately provisioned test database; never point tests at production, shared, or personal data.
 
-**Transactional side effects.** Audit and notification records participate in the business transaction. Delivery happens later through a leased, replay-aware outbox.
+**Verification status:** dependencies are not installed in this snapshot. Laravel boot, PostgreSQL setup, migrations, tests, frontend build, Docker startup, and GitHub Actions have not been verified after sanitization. No passing test result is claimed. The workflow and test suites are included as source, not presented as a completed CI run. Current workflow gaps include the 23 excluded stateful Playwright specs and frontend Node tests that are not invoked by CI. See [the publication audit](PUBLICATION_AUDIT.md) for setup and coverage limitations.
 
-## Testing approach
+## Implemented, unavailable, and planned
 
-- Pest unit tests cover pure dates, numbers, contracts and qualification.
-- Feature tests cover schema invariants, models, authorization, application workflows, replay and rollback.
-- Separate-process helpers exercise PostgreSQL contention.
-- Playwright includes both full-stack stateful scenarios and isolated component-rendering tests. Those are different forms of evidence.
-- Node tests cover selected frontend rendering/navigation behavior.
+**Implemented in source:** the workflows listed above, including transaction-scoped booking and reward changes, PostgreSQL concurrency control, operation replay, business audit evidence, and the queue/outbox processing path.
 
-Technical contract fixtures under [tests/Fixtures/Contracts](tests/Fixtures/Contracts) retain only the table inventories, column expectations, casts and relationships consumed by tests. Client design documents and private reports are not included.
+**Unavailable or intentionally constrained:** live SMS, external customer email, payment processing, bank transfers, and Suns redemption/spending are not enabled. Referral operation requires trusted configuration. These are explicit integration and policy boundaries, not verified production capabilities.
 
-**No test results are claimed for this snapshot.** Historical results from a different source state are deliberately not presented as current validation. The personal-account recovery utility and its two associated test files were excluded.
+**Planned or unverified:** clean-machine setup, fictional seed data, full English localization (some UI copy remains Chinese with partial English translations), repeatable runtime validation, test/CI results for this sanitized snapshot, and any hosted demonstration. A successful run or deployment must not be inferred from the included source or workflow files.
 
-### CI status
+## Portfolio and licensing notices
 
-The included workflow defines PHP/frontend checks, PostgreSQL role provisioning, migrations, Pest and generic Playwright execution. It has not run for this snapshot.
+This is a sanitized portfolio snapshot derived from rights-cleared commercial source. Client branding, private requirements, operational reports, original Git history, active environment files, and runtime data were excluded. The snapshot contains no real client identity or live customer dataset.
 
-Important gaps:
+The original application code remains **proprietary**; this repository grants no MIT, Apache, or other open-source license for that code. The root package metadata is marked `proprietary` (`composer.json`) and `UNLICENSED` (`package.json`). Third-party source retains its own licenses and notices; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-- Default Playwright configuration excludes 23 dedicated stateful specs.
-- Node frontend suites are not currently invoked by the workflow.
-- Stateful fixtures reset their isolated database and must not overlap.
-- Dedicated browser launchers require owner/runtime credential preparation.
-- No image/dependency security review or production acceptance is claimed.
+The pinned Laravel React Starter Kit declares MIT in `composer.json` and its README, but the upstream revision provides no standalone license file or complete copyright-and-permission notice. The applicable attribution and notice obligations remain unresolved; this is documented in the third-party notices and publication audit. **The repository remains private pending that clarification and owner review.**
 
-## Local setup status
+## Further reading
 
-A reproducible fictional demo installer is **future work**. This snapshot requires PHP 8.4+, Composer, Node 24, PostgreSQL 18, and a suitably configured isolated environment.
-
-The intended setup sequence is: install locked dependencies; generate new application/proof keys; provision separate bootstrap, schema-owner and runtime credentials; create an isolated development/test database; run owner migrations; provision fictional accounts/settings/data; build frontend assets; start the web application and optional worker/scheduler.
-
-This sequence has not been validated here. See [configuration notes](docs/CONFIGURATION.md) before attempting it. Do not treat plain `docker compose up` as a complete installer.
-
-The database suite includes `migrate:fresh` and destructive fixture setup. It must never target shared, production or personal data. No production secrets are needed or supplied.
-
-## Current limitations
-
-- Registration/recovery SMS and attended review remain local/testing-only.
-- Customer email is disabled; referral activation requires explicit configuration.
-- Current Suns authority refuses redemption/spending capabilities.
-- Payment/refund workflows record evidence; they do not transfer money.
-- No ready-made demonstration dataset or automatic clean-machine setup.
-- Docker builds/startup, dependency installation, test outcomes and CI are unverified after sanitization.
-- English documentation is provided, but UI localization is incomplete.
-- No public deployment, production telemetry or production readiness claim.
-- The original application source remains proprietary; copied third-party portions retain their own licenses. The pinned Laravel React starter kit declares MIT, but its copyright attribution and exact notice obligations remain unresolved; see [third-party notices](THIRD_PARTY_NOTICES.md). Laravel logo artwork has been removed.
-
-## Future improvements
-
-1. Review the [publication audit](PUBLICATION_AUDIT.md) and resolve release gates.
-2. Provide guarded fictional seeding and a reproducible isolated setup.
-3. Execute baseline PHP/frontend/schema/concurrency checks and record exact results.
-4. Add dedicated stateful browser and Node suites to CI.
-5. Improve English UI coverage, onboarding and architecture diagrams.
-6. Evaluate hosted demonstration only under a separate deployment decision.
-
-## Publication and licensing
-
-This directory remains **private and unpublished pending owner review**. It contains a local source snapshot only; no GitHub remote has been configured and nothing has been published.
-
-The original application source remains proprietary; this repository grants no MIT, Apache, or other open-source license for that original code. `composer.json` is marked `proprietary` and `package.json` is marked `UNLICENSED`. Third-party source portions remain under their separate licenses and required notices; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-
-Pre-existing `.foundation/` and `.local/` folders are private scratch material, not application source. They are excluded by ignore rules and the [publication manifest](PUBLICATION_MANIFEST.json). Do not upload an unfiltered directory archive.
+- [Configuration and setup limitations](docs/CONFIGURATION.md)
+- [Third-party notices](THIRD_PARTY_NOTICES.md)
+- [Publication audit](PUBLICATION_AUDIT.md)
+- [Showcase plan](SHOWCASE_PLAN.md)
